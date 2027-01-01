@@ -1,0 +1,244 @@
+
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Debt Manager</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f9;color:#172033;font-family:Arial,sans-serif}
+header{background:#101827;color:white;padding:25px 20px 35px}
+header h1{margin:0;font-size:25px}
+header p{color:#b9c3d3;font-size:13px}
+main{max-width:700px;margin:auto;padding:15px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:-15px}
+.stat,.panel{background:white;padding:16px;border-radius:15px;box-shadow:0 3px 12px #00000008}
+.stat small{color:#68758a;font-size:12px}
+.stat h2{font-size:19px;margin:9px 0 0;overflow-wrap:anywhere}
+.green{color:#15945b}.red{color:#dc4545}
+.panel{margin-top:15px}
+h3{font-size:16px;margin:0 0 14px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #dce1e9;border-radius:9px;font-size:14px;background:white;color:#172033}
+label{font-size:12px;color:#68758a;display:block;margin-bottom:6px}
+.field{margin-bottom:12px}
+button{border:0;border-radius:9px;padding:11px 14px;font-weight:bold;cursor:pointer;font-size:13px}
+.primary{background:#245be8;color:white;width:100%}
+.secondary{background:#eaf0ff;color:#245be8}
+.danger{background:#fff0f0;color:#c33}
+.tabs{display:flex;gap:7px;overflow:auto;margin-bottom:12px}
+.tab{background:#f0f2f6;color:#536075;white-space:nowrap}
+.tab.active{background:#245be8;color:white}
+.record{border:1px solid #e5e8ee;border-radius:12px;padding:13px;margin-top:10px}
+.recordtop{display:flex;justify-content:space-between;gap:8px}
+.record h4{margin:0 0 5px}
+.muted{font-size:12px;color:#778196}
+.amounts{display:flex;justify-content:space-between;margin:13px 0}
+.amounts strong{display:block;margin-top:4px}
+.actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.actions button{padding:8px 10px}
+.badge{font-size:11px;padding:5px 8px;border-radius:20px;background:#edf1f6;white-space:nowrap}
+.badge.late{background:#fff0f0;color:#d33}
+.badge.done{background:#e8f8ef;color:#13824c}
+.progress{height:8px;background:#e9edf3;border-radius:9px;overflow:hidden;margin:12px 0}
+.progress div{height:100%;background:#15945b;width:0}
+.empty{text-align:center;padding:25px;color:#778196;font-size:13px}
+footer{text-align:center;color:#8a93a2;font-size:11px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+<h1>💰 Debt Manager</h1>
+<p>Pengurusan hutang anda dengan lebih mudah</p>
+</header>
+<main>
+<section class="stats">
+<div class="stat"><small>Orang berhutang dengan saya</small><h2 class="green" id="lent">RM0.00</h2></div>
+<div class="stat"><small>Hutang saya</small><h2 class="red" id="borrowed">RM0.00</h2></div>
+<div class="stat"><small>Jumlah baki hutang</small><h2 id="balance">RM0.00</h2></div>
+<div class="stat"><small>Jumlah sudah dibayar</small><h2 id="paid">RM0.00</h2></div>
+</section>
+
+<section class="panel">
+<h3 id="formTitle">＋ Tambah rekod hutang</h3>
+<div class="field">
+<label>Jenis hutang</label>
+<select id="kind">
+<option value="lent">Saya pinjamkan duit kepada orang</option>
+<option value="borrowed">Saya pinjam duit daripada orang</option>
+</select>
+</div>
+<div class="field">
+<label>Nama individu</label>
+<input id="person" placeholder="Contoh: Ahmad">
+</div>
+<div class="field">
+<label>Jumlah hutang (RM)</label>
+<input id="amount" type="number" min="0.01" step="0.01" placeholder="500">
+</div>
+<div class="field">
+<label>Tarikh hutang</label>
+<input id="date" type="date">
+</div>
+<div class="field">
+<label>Tarikh akhir bayaran</label>
+<input id="due" type="date">
+</div>
+<div class="field">
+<label>Catatan</label>
+<textarea id="note" rows="2" placeholder="Maklumat tambahan..."></textarea>
+</div>
+<button class="primary" id="save">Simpan rekod</button>
+<button class="secondary" id="cancel" style="display:none;margin-top:8px;width:100%">Batal edit</button>
+</section>
+
+<section class="panel">
+<h3>📋 Senarai hutang</h3>
+<input id="search" placeholder="🔎 Cari nama...">
+<div class="tabs" style="margin-top:12px">
+<button class="tab active" data-filter="all">Semua</button>
+<button class="tab" data-filter="lent">Orang hutang saya</button>
+<button class="tab" data-filter="borrowed">Hutang saya</button>
+</div>
+<div id="records"></div>
+</section>
+
+<section class="panel">
+<h3>📊 Kemajuan pembayaran</h3>
+<div class="muted">Jumlah asal: <strong id="original">RM0.00</strong></div>
+<div class="progress"><div id="bar"></div></div>
+<div class="muted" id="percent">0% telah dibayar</div>
+<button class="secondary" id="export" style="width:100%;margin-top:15px">↓ Muat turun laporan CSV</button>
+</section>
+</main>
+<footer>Debt Manager · Rekod kewangan peribadi</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>'RM'+Number(n).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+const today=()=>new Date().toLocaleDateString('en-CA');
+let data=[];
+try{data=JSON.parse(localStorage.getItem('debt_manager_data')||'[]')}catch(e){}
+let filter='all',editing=null;
+const paid=x=>(x.payments||[]).reduce((s,p)=>s+p.amount,0);
+const balance=x=>Math.max(0,x.amount-paid(x));
+const sum=(a,fn)=>a.reduce((s,x)=>s+fn(x),0);
+function saveData(){localStorage.setItem('debt_manager_data',JSON.stringify(data))}
+function render(){
+const lent=data.filter(x=>x.kind==='lent');
+const borrowed=data.filter(x=>x.kind==='borrowed');
+$('lent').textContent=fmt(sum(lent,balance));
+$('borrowed').textContent=fmt(sum(borrowed,balance));
+$('balance').textContent=fmt(sum(data,balance));
+$('paid').textContent=fmt(sum(data,paid));
+$('original').textContent=fmt(sum(data,x=>x.amount));
+let total=sum(data,x=>x.amount),p=sum(data,paid);
+let percent=total?p/total*100:0;
+$('bar').style.width=percent+'%';
+$('percent').textContent=percent.toFixed(1)+'% telah dibayar';
+let q=$('search').value.toLowerCase();
+let list=data.filter(x=>(filter==='all'||x.kind===filter)&&x.person.toLowerCase().includes(q));
+$('records').innerHTML='';
+if(!list.length){$('records').innerHTML='<div class="empty">Tiada rekod hutang ditemui.</div>';return}
+list.forEach(x=>{
+let bal=balance(x);
+let late=x.due&&x.due<today()&&bal>0;
+let el=document.createElement('div');
+el.className='record';
+let top=document.createElement('div');top.className='recordtop';
+let info=document.createElement('div');
+let name=document.createElement('h4');name.textContent=x.person;
+let type=document.createElement('div');type.className='muted';
+type.textContent=x.kind==='lent'?'Orang berhutang dengan saya':'Saya berhutang kepada orang';
+info.append(name,type);
+let badge=document.createElement('span');badge.className='badge '+(bal===0?'done':late?'late':'');
+badge.textContent=bal===0?'Selesai':late?'Lewat bayar':'Belum selesai';
+top.append(info,badge);el.append(top);
+let amounts=document.createElement('div');amounts.className='amounts';
+let a=document.createElement('div'),b=document.createElement('div');
+a.innerHTML='<span class="muted">Jumlah asal</span>';
+b.innerHTML='<span class="muted">Baki</span>';
+let aa=document.createElement('strong'),bb=document.createElement('strong');
+aa.textContent=fmt(x.amount);bb.textContent=fmt(bal);
+a.append(aa);b.append(bb);amounts.append(a,b);el.append(amounts);
+let detail=document.createElement('div');detail.className='muted';
+detail.textContent='Tarikh: '+x.date+(x.due?' · Akhir bayar: '+x.due:'');
+el.append(detail);
+if(x.note){let note=document.createElement('p');note.className='muted';note.textContent=x.note;el.append(note)}
+if(x.payments?.length){
+let history=document.createElement('div');history.className='muted';
+history.textContent='Bayaran: '+x.payments.map(p=>p.date+' '+fmt(p.amount)).join(' | ');
+el.append(history);
+}
+let actions=document.createElement('div');actions.className='actions';
+function button(label,fn,cls='secondary'){
+let btn=document.createElement('button');btn.className=cls;btn.textContent=label;btn.onclick=fn;actions.append(btn)
+}
+if(bal>0)button('＋ Bayaran',()=>addPayment(x.id));
+button('Edit',()=>editItem(x.id));
+button('Padam',()=>{if(confirm('Padam rekod ini?')){data=data.filter(y=>y.id!==x.id);saveData();render()}},'danger');
+el.append(actions);$('records').append(el);
+});
+}
+function reset(){
+editing=null;$('formTitle').textContent='＋ Tambah rekod hutang';
+$('save').textContent='Simpan rekod';$('cancel').style.display='none';
+$('person').value='';$('amount').value='';$('date').value=today();
+$('due').value='';$('note').value='';$('kind').disabled=false;
+}
+$('save').onclick=()=>{
+let person=$('person').value.trim();
+let amount=Number($('amount').value);
+let date=$('date').value,due=$('due').value;
+if(!person||!Number.isFinite(amount)||amount<=0||!date){alert('Sila isi nama, jumlah dan tarikh.');return}
+if(due&&due<date){alert('Tarikh akhir tidak boleh sebelum tarikh hutang.');return}
+amount=Math.round(amount*100)/100;
+if(editing){
+let x=data.find(y=>y.id===editing);
+if(amount<paid(x)){alert('Jumlah asal tidak boleh kurang daripada jumlah yang telah dibayar.');return}
+Object.assign(x,{person,amount,date,due,note:$('note').value.trim()});
+}else{
+data.unshift({id:Date.now().toString(),kind:$('kind').value,person,amount,date,due,note:$('note').value.trim(),payments:[]});
+}
+saveData();reset();render();alert('Rekod berjaya disimpan!');
+};
+function editItem(id){
+let x=data.find(y=>y.id===id);editing=id;
+$('formTitle').textContent='Kemaskini rekod hutang';
+$('save').textContent='Simpan perubahan';$('cancel').style.display='block';
+$('kind').value=x.kind;$('kind').disabled=true;
+$('person').value=x.person;$('amount').value=x.amount;
+$('date').value=x.date;$('due').value=x.due||'';
+$('note').value=x.note||'';
+window.scrollTo({top:0,behavior:'smooth'});
+}
+$('cancel').onclick=reset;
+function addPayment(id){
+let x=data.find(y=>y.id===id);
+let value=prompt('Baki hutang: '+fmt(balance(x))+'\nMasukkan bayaran (RM):');
+if(value===null)return;
+let n=Number(value);
+if(!Number.isFinite(n)||n<=0||n>balance(x)){alert('Jumlah bayaran tidak sah.');return}
+x.payments.push({amount:Math.round(n*100)/100,date:today()});
+saveData();render();alert('Bayaran berjaya direkodkan!');
+}
+$('search').oninput=render;
+document.querySelectorAll('[data-filter]').forEach(btn=>btn.onclick=()=>{
+filter=btn.dataset.filter;
+document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b===btn));
+render();
+});
+$('export').onclick=()=>{
+let rows=[['Nama','Jenis','Jumlah asal','Tarikh','Tarikh akhir','Catatan','Dibayar','Baki']];
+data.forEach(x=>rows.push([x.person,x.kind,x.amount,x.date,x.due,x.note,paid(x),balance(x)]));
+let csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+let url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+let a=document.createElement('a');a.href=url;a.download='rekod-hutang.csv';a.click();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('date').value=today();
+render();
+</script>
+</body>
+</html>
